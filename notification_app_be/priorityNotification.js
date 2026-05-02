@@ -1,37 +1,55 @@
 const axios = require("axios");
 const logger = require("../logging_middleware/logger");
 
+// Priority weights
 const weights = {
   Placement: 3,
   Result: 2,
   Event: 1
 };
 
-// Fallback data (ONLY if API fails)
+// Fix timestamp format
+const parseTimestamp = (ts) => {
+  return new Date(ts.replace(" ", "T")).getTime();
+};
+
+// Fallback data (used only if API fails)
 const fallbackData = [
   {
     ID: "1",
     Type: "Placement",
-    Message: "Company Hiring",
+    Message: "CSX Corporation hiring",
     Timestamp: "2026-04-22 17:51:18"
   },
   {
     ID: "2",
     Type: "Result",
-    Message: "Mid Sem",
+    Message: "mid-sem",
     Timestamp: "2026-04-22 17:51:30"
   },
   {
     ID: "3",
     Type: "Event",
-    Message: "Farewell",
+    Message: "farewell",
     Timestamp: "2026-04-22 17:51:06"
+  },
+  {
+    ID: "4",
+    Type: "Result",
+    Message: "project-review",
+    Timestamp: "2026-04-22 17:50:42"
+  },
+  {
+    ID: "5",
+    Type: "Placement",
+    Message: "AMD hiring",
+    Timestamp: "2026-04-22 17:49:42"
   }
 ];
 
 async function fetchNotifications() {
   try {
-    logger("Attempting to fetch from API...");
+    logger("Fetching notifications from API...");
 
     const response = await axios.get(
       "http://20.207.122.201/evaluation-service/notifications"
@@ -41,15 +59,21 @@ async function fetchNotifications() {
     return response.data.notifications;
 
   } catch (error) {
-    logger("API failed - using fallback data");
+    logger(`API failed (${error.response?.status}) → Using fallback data`);
     return fallbackData;
   }
 }
 
-function computeTopNotifications(notifications) {
+async function main() {
+  logger("========== STARTING APPLICATION ==========");
+
+  const notifications = await fetchNotifications();
+
+  logger(`Total notifications used: ${notifications.length}`);
+
   const scored = notifications.map((n) => {
     const weight = weights[n.Type] || 0;
-    const timestamp = new Date(n.Timestamp).getTime();
+    const timestamp = parseTimestamp(n.Timestamp);
 
     return {
       ...n,
@@ -57,26 +81,27 @@ function computeTopNotifications(notifications) {
     };
   });
 
-  return scored
+  const top10 = scored
     .sort((a, b) => b.score - a.score)
     .slice(0, 10);
-}
 
-async function main() {
-  const notifications = await fetchNotifications();
+  logger("Top 10 notifications computed");
 
-  logger(`Processing ${notifications.length} notifications`);
+  console.log("\n========================================");
+  console.log("   TOP 10 PRIORITY NOTIFICATIONS");
+  console.log("========================================\n");
 
-  const top10 = computeTopNotifications(notifications);
-
-  logger("Top 10 computed");
-
-  console.log("\n===== TOP 10 PRIORITY NOTIFICATIONS =====");
   top10.forEach((n, i) => {
-    console.log(
-      `${i + 1}. [${n.Type}] ${n.Message} (${n.Timestamp})`
-    );
+    console.log(`Rank ${i + 1}`);
+    console.log(`Type      : ${n.Type}`);
+    console.log(`Message   : ${n.Message}`);
+    console.log(`Timestamp : ${n.Timestamp}`);
+    console.log("----------------------------------------");
   });
+
+  console.log("\n========== END OF OUTPUT ==========\n");
+
+  logger("Execution completed successfully");
 }
 
 main();
